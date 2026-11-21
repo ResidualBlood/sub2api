@@ -1,54 +1,36 @@
-<!-- 出处: docs/PROJECT_INIT-templates-research.md §R-plan；KEP 模板 https://raw.githubusercontent.com/kubernetes/enhancements/master/keps/NNNN-kep-template/README.md （Graduation Criteria / Implementation History / Risks and Mitigations）；里程碑表列为本仓设计，无外部依据 -->
 # Sub2API 路线与里程碑
 
-> 参考做法（Shape Up 章名“Fixed time, variable scope”，LIKELY，仅借鉴）：期限固定、范围可砍；出口标准是否调整由项目决定。里程碑按顺序推进；建议每个出口包含“文档已更新”。修订时保留历史行，不删旧记录（本仓设计）。
+> 期限固定、范围可砍。里程碑按顺序推进；修订时保留历史行，不删旧记录。
 
 ## 里程碑
 
-<!-- 来源: KEP 模板 Graduation Criteria / Implementation History；实现规划 §3 总览与依赖、§4 批次详单 -->
-
-| ID | 目标 | 完成标准 | 依赖 | 应交文档 | 状态 |
-|---|---|---|---|---|---|
-| M0 | 建仓与文档骨架 | 根 `AGENTS.md` 有项目事实；`docs/README.md` 的应有文档表已登记；基础检查命令可跑 | — | 本表、`STATUS.md`、`docs/README.md` | 进行中 |
-
-填写规则：完成标准写成“可执行、可核对”的句子（命令跑通、验收通过、文档已更新）；“依赖”写前置里程碑 ID 或外部交付；状态只用 `未开始 / 进行中 / 已完成 / 已放弃`。
+| ID | 目标 | 完成标准 | 状态 |
+|---|---|---|---|
+| M0 | 建仓与 v4 文档迁移 | 根 AGENTS.md 有项目事实；`docs/README.md` 应有文档表已登记；迁移产物脱敏 | 已完成 |
+| M1 | 填充 v4 文档骨架 | api/dev/ops/plan/ui 共 21 个内容文档填实；通过 skeleton-scan / 链接检查 / --check / 隐私扫描 | 进行中 |
 
 ## 本阶段预算与可砍范围
 
-<!-- 来源: Shape Up “Fixed time, variable scope”（LIKELY，仅借鉴“期固定、范围可砍”；出口标准与流程是否采用由项目决定）。 -->
-
-- 本阶段截止：2026-11-20 起算的第 N 周（写具体日期）。
-- 必保范围：—
-- 可砍范围：—（砍掉后说明对出口的影响；出口标准是否调整由项目决定。）
-- 砍掉后的替代做法：—
+- 本阶段：只做 `docs/` 填充，不改业务代码、CI、Makefile、Dockerfile、`.github`。
+- 必保范围：api/dev/ops/plan/ui 21 个内容文档。
+- 可砍范围：无（超出 21 个文档的新增内容一律不写，只摘要 + 链接已有文档）。
 
 ## 风险与缓解
 
-<!-- 来源: KEP 模板 Risks and Mitigations；实现规划 §6 风险与缺口 -->
-
-| 风险 | 影响 | 触发信号 | 缓解 | 责任人 |
-|---|---|---|---|---|
-
-## 文档映射
-
-<!-- 来源: 实现规划 §5 方案→编码仓映射 -->
-
-| 来源（方案 / 旧系统 / 外部资料） | 目标文档 | 抽取方式 | 状态 |
-|---|---|---|---|
-| — | `docs/` 下具体文件 | 只摘要点并写出处，不整份照抄 | 未开始 |
+| 风险 | 影响 | 缓解 |
+|---|---|---|
+| 事实查不到却硬写 | 编造进入公开仓库 | 查不到一律写「未核实」，不留模板占位 |
+| 隐私泄露 | 公开 fork 出现内网/凭据 | 隐私扫描 grep 零命中，地址主机一律占位符 |
 
 ## 实现历史
 
-<!-- 来源: KEP 模板 Implementation History -->
-
-| 日期 | 里程碑 / 批次 | 变更 | 关联提交或工单 |
+| 日期 | 里程碑 | 变更 | 关联提交 |
 |---|---|---|---|
+| 2026-11-20 | M0 | v4 项目初始化迁移 + 脱敏 + 决策索引 | `docs: v4 项目初始化迁移` 等 |
+| 2026-11-21 | M1 | 填充 v4 文档骨架 | 本任务提交 |
 
 ## 签核清单
 
-<!-- 来源: KEP 模板 Release Signoff Checklist；“文档已更新、决策与记录已写”为本仓设计。 -->
-
-- [ ] 里程碑完成标准逐条有证据（命令输出、验收记录或截图路径）。
-- [ ] 应交文档已建且不再是空模板。
-- [ ] 未完成项写进 `STATUS.md` 的“阻塞”或 `OPEN-QUESTIONS.md`。
-- [ ] 相关决策已写进 `docs/decisions/`，开发记录已写进 `docs/devlog/`。
+- [ ] 里程碑完成标准逐条有证据（skeleton-scan / check_doc_links / --check / 隐私扫描）。
+- [ ] 应交文档不再是空模板。
+- [ ] 未完成项写进 `STATUS.md` 或 `OPEN-QUESTIONS.md`。

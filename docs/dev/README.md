@@ -1,37 +1,31 @@
-<!-- 出处: docs/PROJECT_INIT-templates-research.md §R-dev；本机参考项目 docs/dev/handbook/00-onboarding.md:5（十分钟速览→读什么→第一周；接手顺序） -->
 # Sub2API 开发文档
 
-> 写给“刚接手、没读过代码”的人。事实以代码和根 `AGENTS.md` 为准；这里解释设计意图、约定与踩坑。
+> 写给「刚接手、没读过代码」的人。事实以代码和根 [AGENTS.md](../../AGENTS.md) 为准；这里解释设计意图、约定与踩坑。
 
 ## 十分钟速览
 
-<!-- 来源: dev/handbook/00 导读与接手（按接手顺序排） -->
-
-- 这个项目做什么：`<一句话>`。
-- 现在能跑什么：`<可运行入口与最小验证命令>`。
-- 最近一次可用状态：看 `docs/plan/STATUS.md` 的更新日期与“已完成”。
+- 项目做什么：AI API 网关，把上游多家模型账号统一成 OpenAI/Claude/Gemini 兼容协议对外分发，并在链路中做分组/倍率/配额/计费。
+- 现在能跑什么：`make build` 一键编译前后端；`make test` 跑后端 + 前端关键用例；最小可运行入口 `make -C backend build`（产物 `backend/bin/server`）。
+- 最近可用状态：见 [plan/STATUS.md](../plan/STATUS.md)（当前版本 `0.2.19-patch1`，上游同步点见该文件）。
 
 ## 读什么
 
-<!-- 来源: dev/handbook/00（读什么、按接手顺序） -->
-
-| 文件 | 内容 | 维护时机 |
-|---|---|---|
-| [goals.md](goals.md) | 目标、非目标、原则与张力、写码前判定清单 | 目标或约束变化时 |
-| [architecture.md](architecture.md) | 上下文、策略、构建块、运行时、部署、横切 | 结构调整时 |
-| [conventions.md](conventions.md) | 分支提交、共享文件写范围、目录、代码风格、禁止提交项 | 约定变化时 |
-| [pitfalls.md](pitfalls.md) | 现象 → 原因 → 排查顺序 → 规避 | 每次踩坑后 |
-| [workflow.md](workflow.md) | 执行纪律，决策、开发记录、计划状态的写法与时机 | 记录流程变化时 |
-| `docs/ui/design-system.md` | 前端样式规范：Token、色彩、字体、状态语义、组件规矩（仅启用 frontend 模块时存在） | 有前端界面时 |
-| [config.md](config.md) | 配置项规范、默认值与出处、设计原则（可选章节） | 有可配置项时 |
-| [testdata.md](testdata.md) | 测试数据规范与执行纪律：模拟器、回放、黄金对照、完整性校验、何时跑全量 | 引入测试数据时 |
-| [release.md](release.md) | 版本号规则、分支模型、本地提交与钩子、发布与回滚 | 首次发版前 |
+| 文件 | 内容 |
+|---|---|
+| [goals.md](goals.md) | 目标、非目标、原则与张力、已知约束 |
+| [architecture.md](architecture.md) | 上下文、策略、后端分层、前端结构、运行时数据流、部署、横切 |
+| [conventions.md](conventions.md) | 分支提交、目录职责、共享文件写范围、代码风格、禁止提交项 |
+| [pitfalls.md](pitfalls.md) | 已整理坑点（链接 DEV_GUIDE.md）与近期 git log 修复 |
+| [config.md](config.md) | 配置段总览、关键默认值、凭据只登记位置 |
+| [release.md](release.md) | 版本号、本地构建、goreleaser/Docker 发布、CI、回滚 |
+| [testdata.md](testdata.md) | 测试分层、fixtures、执行纪律、未覆盖清单 |
+| [workflow.md](workflow.md) | 执行纪律、决策/开发记录/计划状态的写法（通用流程文档） |
+| [../api/README.md](../api/README.md) | HTTP 端点总表与鉴权 |
+| [../ui/README.md](../ui/README.md) | 页面清单与设计系统入口 |
 
 ## 第一周
 
-<!-- 来源: dev/handbook/00（第一周安排）；TGDP how-to（先写前置条件再给任务） -->
-
-1. 跑通 `conventions.md` 里的检查命令，确认本机能跑测试。
-2. 读 `goals.md` 的目标与非目标，再看 `architecture.md` 的主数据流。
-3. 找一个已完成的批次，对照 `docs/devlog/` 看改了什么、验收怎么做的。
-4. 按 `workflow.md` 写第一条开发记录，确认流程能走通。
+1. 读 [DEV_GUIDE.md](../../DEV_GUIDE.md) 配好本地环境（PostgreSQL 16、Redis、golangci-lint、pnpm）。
+2. 跑通 `make -C backend test-unit` 与 `pnpm --dir frontend run test:run`，确认本机能跑测试。
+3. 读 [goals.md](goals.md) 目标与非目标，再看 [architecture.md](architecture.md) 的运行时数据流。
+4. 看 [api/README.md](../api/README.md) 端点表，挑一条网关请求跟踪代码（`gateway.go` → handler → service → repository）。

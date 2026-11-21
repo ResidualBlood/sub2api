@@ -1,76 +1,74 @@
 # Sub2API 页面清单
 
-<!-- 出处: docs/PROJECT_INIT-templates-research.md §R-ui -->
+> 回答「有哪些页面、从哪进、谁能看」。视觉与 Token 见 [design-system.md](design-system.md)。页面源码在 `frontend/src/views/`（87 个 `.vue`），路由在 `frontend/src/router/`。
 
-> 本文件回答“有哪些页面/屏、从哪进、谁能看、数据从哪来”；视觉与 Token 见 [design-system.md](design-system.md)，两者互引，不互相复制。生成于 2026-11-20，之后由项目自己维护。
+## 1 页面分区
 
-<!-- 来源: 本机实施文档 docs/ui/pages.md §1（导航骨架、旧页面→新导航归属；非公开规范） -->
-
-## 1 页面与屏清单
-
-按导航组织：同一上级的页面相邻；`编号` 一经使用不再改，删页只标状态。状态只填三档：`已实现`、`未实现`、`待确认`。
-
-| 编号 | 名称 | 入口 | 上级 | 角色可见 | 数据源 | 状态 |
-|---|---|---|---|---|---|---|
-<!-- 例：P1 | <页面名> | <导航项/URL 路径> | <上级编号或“顶栏”> | <角色列表> | <接口/表/数据点> | 已实现 -->
-
-- 多屏共用（顶栏、轮播、全局提示）归入“顶栏”，由各屏引用，不重复登记。
-- 数据源写到接口名或表名一级；字段口径见 `docs/reference/data-dictionary.md`。
-
-<!-- 来源: 本机实施文档 docs/ui/screen-inventory.md（共用组件写一次再逐屏引用；屏↔网页对照；非公开规范） -->
-
-## 2 共用组件与导航
-
-| 组件/区域 | 作用 | 出现位置 | 备注 |
+| 分区 | 目录 | 数量（`.vue`） | 谁能看 |
 |---|---|---|---|
-<!-- 例：顶栏 | <状态灯+轮播+全局提示> | 全部页面 | <多屏共用，只在此登记> -->
+| 管理端 | `frontend/src/views/admin/` | 49（含 `affiliates/`、`ops/`、`orders/`、`settings/` 子目录） | 管理员 |
+| 认证 | `frontend/src/views/auth/` | 12 | 未登录 / 登录流程 |
+| 用户端 | `frontend/src/views/user/` | 20 | 已登录用户 |
+| 公开页 | `frontend/src/views/public/` | 1（LegalDocumentView） | 公开 |
+| 初始化向导 | `frontend/src/views/setup/` | 1（SetupWizardView） | 首次部署 |
 
-屏与网页/路由的对照写在页面行内（`入口` 列）；同一页有桌面与移动两版时分行写，`名称` 相同、`入口` 不同。
+## 2 管理端页面（`views/admin/`）
 
-<!-- 来源: 本机实施文档 docs/ui/pages.md §1.1（旧页面→新导航归属；非公开规范） -->
+主要页面（顶层 `.vue`）：
 
-## 3 旧 → 新映射
+| 页面 | 文件 | 用途 |
+|---|---|---|
+| 仪表盘 | `DashboardView.vue` | 总览指标 |
+| 账号 | `AccountsView.vue` | 上游账号/渠道管理 |
+| 分组 | `GroupsView.vue` | 分组与模型路由 |
+| 用户 | `UsersView.vue` | 用户管理 |
+| 密钥 | —（见 `views/admin/` 相关） | API Key 管理 |
+| 渠道 | `ChannelsView.vue` | 渠道管理 |
+| 渠道监控 | `ChannelMonitorView.vue` | 渠道监控 V1 |
+| 代理 | `ProxiesView.vue` | 代理管理 |
+| 卡密 | `RedeemView.vue` | 卡密管理 |
+| 优惠码 | `PromoCodesView.vue` | 优惠码管理 |
+| 订阅 | `SubscriptionsView.vue` | 订阅管理 |
+| 用量 | `UsageView.vue` | 用量记录 |
+| 公告 | `AnnouncementsView.vue` | 公告管理 |
+| 审计日志 | `AuditLogView.vue` | 操作审计 |
+| 备份 | `BackupView.vue` | 备份恢复 |
+| 插件 | `PluginsView.vue` | 本地进程插件 |
+| 风控 | `RiskControlView.vue` | 风控中心 |
+| 设置 | `SettingsView.vue` | 系统设置 |
 
-迁移期专用；迁完保留表并标“已下线”，便于查旧链接与老截图。
+子目录：`orders/`（支付订单）、`ops/`（运维监控）、`settings/`（设置子页）、`affiliates/`（邀请返利）。
 
-| 旧页面 | 旧入口 | 新归属 | 处理 |
-|---|---|---|---|
-<!-- 例：<旧页名> | <旧菜单/URL> | <新编号> | 合并/改名/下线 -->
+## 3 用户端页面（`views/user/`）
 
-<!-- 来源: 本仓设计，无外部依据（每页四项要素：指标/操作/空态/错误态） -->
+| 页面 | 文件 | 用途 |
+|---|---|---|
+| 用户仪表盘 | `DashboardView.vue` | 个人用量/概览 |
+| 密钥 | `KeysView.vue` | API Key 自助管理 |
+| 用量 | `UsageView.vue` | 用量记录 |
+| 订阅 | `SubscriptionsView.vue` | 我的订阅 |
+| 卡密兑换 | `RedeemView.vue` | 兑换 |
+| 渠道状态 | `ChannelStatusView.vue` / `ChannelStatusV1View.vue` / `ChannelStatusV2View.vue` | 渠道可用状态 |
+| 可用渠道 | `AvailableChannelsView.vue` | 可用渠道列表 |
+| 支付 | `PaymentView.vue` / `PaymentQRCodeView.vue` / `PaymentResultView.vue` / `AirwallexPaymentView.vue` / `StripePaymentView.vue` / `StripePopupView.vue` / `UserOrdersView.vue` | 支付与订单 |
+| 返利 | `AffiliateView.vue` | 邀请返利 |
+| 个人资料 | `ProfileView.vue` | 资料与身份绑定 |
+| 批量生图指引 | `BatchImageGuideView.vue` | 批量生图引导 |
 
-## 4 每页要素
+## 4 认证页面（`views/auth/`）
 
-每个页面至少写清四项，缺项写“无”而不留空：
+登录/注册（`LoginView.vue`、`RegisterView.vue`）、2FA/邮箱验证（`EmailVerifyView.vue`）、找回/重置密码（`ForgotPasswordView.vue`、`ResetPasswordView.vue`）、各 OAuth 回调（`LinuxDoCallbackView.vue`、`WechatCallbackView.vue`、`WechatPaymentCallbackView.vue`、`OidcCallbackView.vue`、`DingTalkCallbackView.vue`、`OAuthCallbackView.vue`、`DingTalkEmailCompletionView.vue`）。
 
-- 指标：本页展示哪些数字/状态，单位与刷新周期。
-- 操作：用户能做什么、是否高危、是否需要确认。
-- 空态：没有数据时显示什么、下一步引导到哪。
-- 错误态：取数失败/权限不足/超时分别怎么提示、能否重试。
+## 5 共用组件与导航
 
-指标口径以 `docs/reference/data-dictionary.md` 为准；错误提示与告警分级见 `docs/reference/alarms-troubleshooting.md`。
+| 组件/区域 | 位置 | 说明 |
+|---|---|---|
+| 布局 | `frontend/src/components/layout/` | 顶栏/侧栏等布局 |
+| 通用组件 | `frontend/src/components/common/` | 对话框（BaseDialog/ConfirmDialog）、数据表（DataTable）、分页、状态徽章（StatusBadge）、Toast、LoadingSpinner 等 |
+| 账号组件 | `frontend/src/components/account/` | 账号表单/测试/用量 |
+| 密钥组件 | `frontend/src/components/keys/` | 密钥编辑/批量 |
+| 图标 | `frontend/src/components/icons/`（`Icon.vue` + `index.ts`）+ `frontend/src/assets/icons/`（支付图标 svg） | 图标与支付商标 |
 
-<!-- 来源: 本仓设计，无外部依据（清单与设计系统互引，不复制 Token） -->
+## 6 设计系统
 
-## 5 设计系统
-
-- Token、色彩与对比度、字体、密度、状态语义、图表与组件规矩统一写在 [design-system.md](design-system.md)。
-- 本文件只写“哪个页面用了什么”，不写具体色值；改 Token 只改 design-system，不回填本表。
-
-<!-- 来源: WCAG 2.2 SC 1.4.11 Non-text Contrast（https://www.w3.org/TR/WCAG22/#non-text-contrast）与 SC 2.1.1 Keyboard（https://www.w3.org/TR/WCAG22/#keyboard） -->
-
-## 6 无障碍
-
-| 页面/组件 | 键盘可达 | 焦点可见 | 非文本对比度 | 备注 |
-|---|---|---|---|---|
-<!-- 例：<页面名> | 是/否/未核对 | 是/否/未核对 | 达标/不达标/未核对 | <用的组件或例外> -->
-
-- 只填“已核对”的结论；没测过写“未核对”，不写“应该可以”。
-- 对比度门槛与实测方法见 design-system 的“色彩与对比度”节。
-
-<!-- 来源: 本机实施文档 docs/ui/pages.md §4（未实现/待确认页；非公开规范） -->
-
-## 7 未实现与待确认
-
-- 未实现页：已在第 1 节标 `未实现`，在此列阻塞原因与前置条件。
-- 待确认页：需求未定稿的页面列在此，写“谁拍板、缺什么信息”；定稿后移入第 1 节并删掉本行。
+Token、色彩、字体、密度、状态语义统一写在 [design-system.md](design-system.md)。本文件只写「哪个页面用了什么」，不写具体色值。

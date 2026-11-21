@@ -1,118 +1,71 @@
-<!-- 出处: docs/PROJECT_INIT-templates-research.md §R-config -->
-# 配置项规范与默认值出处
+# 配置项与默认值出处
 
-> 可选章节：项目没有可配置项时删除本文件（本仓设计，无外部依据）。本文件规定“每个可调项怎么登记、默认值从哪来”，不复制具体取值表。
+> 配置由 `backend/internal/config/config.go` 统一加载：`Config` 结构体（`config.go:68`）定义全部配置段，`setDefaults()`（`config.go:2041`）集中写默认值，`Load()`（`config.go:1825`）负责读配置文件 + 环境变量（viper `AutomaticEnv`）。分层优先级：代码默认值 < 配置文件 < 环境变量。
 
-## 分层与优先级
+## 1 配置段总览
 
-<!-- 来源: 12factor III. Config（https://12factor.net/config，配置与代码严格分离）；分层顺序（后者覆盖前者）为本仓设计。 -->
-
-从低到高，后者覆盖前者：
-
-1. 代码内默认值（出厂值，只写一处）。
-2. 配置文件。
-3. 环境变量。
-4. 命令行参数 / 下发包。
-
-- 随部署变化的值（凭据、资源地址、端口）属于配置，不进仓库。
-- 判断标准（litmus test）：不改代码、只改配置，能否换一个部署环境？不能则不是配置。
-
-## 元数据表
-
-<!-- 来源: 03-配置体系 §2.1（12 个固定字段 + 补充规则） -->
-
-每个可调项、只读项、运行态字段都登记在同一张表里，不再另起一套。
-
-| 字段 | 必填 | 说明 |
-|---|---|---|
-| 键名 | 是 | 稳定英文点号键；改名要带迁移映射 |
-| 显示名 | 是 | 界面文字，可随版本改，不影响键名 |
-| 类型 | 是 | 整数 / 小数 / 布尔 / 枚举 / 字符串 / 时间点 / 时长 / 点列 / 曲线 |
-| 默认值 | 是 | 出厂值，必须是具体值；无法预设的项列入“不可预设项” |
-| 范围 / 枚举 | 是 | 最小 / 最大 / 步长，或允许的枚举值；只读项写“固定” |
-| 单位 | 是 | 存储单位与显示单位分别写；没有单位的写“无” |
-| 生效方式 | 是 | 立即 / 下次运行 / 重启进程 / 重启主机 |
-| 可改角色 | 是 | 只读 / 普通用户 / 管理员 / 超级管理员 |
-| 所属包 | 是 | 按功能分组（通讯 / 装置 / 运行态） |
-| 风险等级 | 是 | 普通 / 高；只用于提示与日志标注，不阻断写入 |
-| 版本号 | 是 | 项级单调递增整数，从 1 开始；每次成功写入加 1 |
-| 修改来源 | 是 | 最近一次写入的账号、角色、通道、时间、原因、旧值、新值 |
-
-补充规则：单位只写在元数据里、不进键名；枚举用固定字符串；只读项也登记；运行态字段登记但不入包；多种合理做法做成枚举型配置项，不拆两套键。
-
-## 默认值与出处
-
-<!-- 来源: 08a 默认值 §2.1（出处四类：源码给文件:行 / 示例库实际值 / 旧文档章节 / 推荐+理由）；标注 [证据]/[推断]/推荐 -->
-
-| 键名 | 显示名 | 默认值 | 出处 | 示例库实际值 | 旧版要求 | 可选值 / 范围 | 所在文档章节 |
-|---|---|---|---|---|---|---|---|
-
-- 每个默认值必须标出处类型并给定位；没有依据的写“推荐”并写理由。
-- 示例库实际值与旧版要求只在与默认值不同时填写，相同时写“同默认”。
-- 默认值只写一处，不在界面、接口、文档里各抄一份。
-
-## 生效方式
-
-<!-- 来源: 03-配置体系 §2.7（生效方式枚举） -->
-
-| 生效方式 | 含义 | 界面提示 |
-|---|---|---|
-| 立即 | 写入即生效 | — |
-| 下次运行 | 下一个任务 / 任务周期生效 | 标“待生效” |
-| 重启进程 | 需要重启软件 | 标“待生效”并提示 |
-| 重启主机 | 需要重启设备 | 标“待生效”并提示 |
-
-## 版本与改名迁移
-
-<!-- 来源: 03-配置体系 §2.1（键名稳定、改名走别名；项级版本号） -->
-
-- 键名不改；必须改时保留旧名作别名，并写迁移映射与生效版本。
-- 项级版本号用于差异提示与并发写入检测；不用于业务语义。
-- 升级时旧配置按别名补齐，缺项取默认值。
-
-## 导入前检查与失败回滚
-
-<!-- 来源: 03-配置体系 §2.8（生效方式与失败回滚） -->
-
-- 导入前检查：范围、跨项约束、权限、未知键、只读项；结果只提示，不因单条失败让整包失败。
-- 写入顺序：可立即生效的先写，需重启的进“待生效”队列。
-- 失败回滚：记录旧值，失败项逐条回报原因，已成功的项不回滚，除非整包校验不通过。
-
-## 本机与下发冲突
-
-<!-- 来源: 03-配置体系 §2.9（冲突策略） -->
-
-| 场景 | 采用谁 | 记录 |
-|---|---|---|
-| 本机改过、下发包更旧 | — | 写操作日志 |
-| 下发包与本机同时改 | — | 报冲突，不静默覆盖 |
-| 只读项被下发 | 跳过并提示 | 写回执 |
-
-## 不可预设项
-
-<!-- 来源: 12factor III. Config（凭据与资源地址属配置）；03-配置体系 §2.1（无法预设的项单列并写原因） -->
-
-| 项 | 为什么不给默认值 | 谁填 | 存在哪（只写位置） |
+| 配置段 | 结构体 | 默认值出处（config.go 行号） | 作用 |
 |---|---|---|---|
+| `server` | `ServerConfig` | 2048-2063 | 监听地址/端口、超时、H2C、请求体上限 |
+| `log` | `LogConfig` | 2066-2082 | 日志级别/格式/输出/轮转/采样 |
+| `cors` | `CORSConfig` | 2085-2086 | 跨域允许源与凭据 |
+| `webauthn` | `WebAuthnConfig` | 2090-2093 | Passkey 依赖方配置（默认关闭） |
+| `security` | `SecurityConfig` | 2096-2127 | 上游 URL 白名单、响应头、CSP、代理探针 |
+| `billing` | `BillingConfig` | 2130-2143 | 熔断、余额预留、在途额度预留 |
+| `turnstile` | `TurnstileConfig` | 2146 | Cloudflare Turnstile 验证 |
+| `linuxdo_connect` / `wechat_connect` / `oidc_connect` / `dingtalk_connect` | OAuth 配置 | 2149-2217 | 各 OAuth 登录源 |
+| `github_oauth` / `google_oauth` | OAuth | 见 `Config` 字段 | GitHub/Google 邮箱 OAuth |
+| `database` | `DatabaseConfig` | 2220-2232 | PostgreSQL 连接与连接池 |
+| `redis` | `RedisConfig` | 2235-2245 | Redis 连接与连接池 |
+| `batch_image` | `BatchImageConfig` | 2248-2292 | 批量生图队列/上限/Vertex |
+| `image_storage` | `ImageStorageConfig` | 2295-2309 | 异步生图结果卸到 S3 兼容对象存储 |
+| `ops` | `OpsConfig` | 2312-2324 | 运维监控、聚合、清理保留期 |
+| `jwt` | `JWTConfig` | 2327-2331 | JWT 密钥与有效期 |
+| `totp` | `TotpConfig` | 2334 | TOTP 加密密钥 |
+| `default` | `DefaultConfig` | 2339-2344 | 新用户默认并发/余额/Key 前缀/倍率 |
+| `rate_limit` | `RateLimitConfig` | 2347-2348 | 过载/OAuth 401 冷却 |
+| `pricing` | `PricingConfig` | 2351-2357 | 模型定价远程同步源与本地回退 |
+| `plugins` | `PluginConfig` | 2360-2365 | 本地进程插件 |
+| `timezone` | — | 2368 | 时区（默认 Asia/Shanghai） |
+| `api_key_auth_cache` / `api_key_create` | 缓存/创建限制 | 2371-2384 | API Key 鉴权缓存与创建配额 |
+| `subscription_cache` | 缓存 | 2387-2389 | 订阅鉴权缓存 |
+| `dashboard_cache` / `dashboard_aggregation` | 缓存/聚合 | 2392-2408 | 仪表盘缓存与聚合保留 |
+| `usage_cleanup` | 清理任务 | 2411-2415 | 用量清理 |
+| `idempotency` | 幂等 | 2418-2425 | 写接口幂等记录 |
+| `gateway` | `GatewayConfig` | 2428-2578 | 网关超时、WS、HTTP/2、调度、连接池、用量记录 |
+| `run_mode` / `simple_mode` | 运行模式 | 2042-2045 | standard/simple 模式 |
 
-## 设计原则（按项目取舍）
+## 2 关键默认值
 
-<!-- 出处: 本机参考项目 AGENTS.md:51-54,57（确认弹窗白名单、可配置即配置、多套做法可选、写操作记日志、以最新修改为准、原材料列举的特定功能不改原始字段）、docs/dev/handbook/11-testing.md:147,220（数据集只读、新增操作带日志用例）（通用化，见调研 §R-constraints） -->
+| 键 | 默认值 | 出处 | 说明 |
+|---|---|---|---|
+| `server.host` / `server.port` | `0.0.0.0` / `8080` | config.go:2048-2049 | 监听地址与端口 |
+| `server.mode` | `release` | config.go:2050 | Gin 运行模式 |
+| `server.max_request_body_size` | 256 MiB | config.go:2056 | 请求体上限 |
+| `log.level` / `log.format` | `info` / `console` | config.go:2066-2067 | 日志级别与格式 |
+| `database.host` / `port` | `localhost` / `5432` | config.go:2220-2221 | 默认数据库地址 |
+| `redis.host` / `port` | `localhost` / `6379` | config.go:2235-2236 | 默认 Redis 地址 |
+| `jwt.expire_hour` | 24 | config.go:2328 | Access Token 有效期（小时） |
+| `jwt.refresh_token_expire_days` | 30 | config.go:2330 | Refresh Token 有效期（天） |
+| `default.api_key_prefix` | `sk-` | config.go:2343 | API Key 前缀 |
+| `default.user_concurrency` | 5 | config.go:2341 | 新用户默认并发 |
+| `timezone` | `Asia/Shanghai` | config.go:2368 | 时区 |
+| `gateway.connection_pool_isolation` | `account_proxy` | config.go:2541 | 连接池隔离粒度 |
+| `gateway.max_upstream_clients` | 5000 | config.go:2547 | 上游客户端数 |
+| `gateway.upstream_response_read_max_bytes` | 128 MiB | config.go:2536（常量 62） | 上游非流式响应读取上限 |
 
-<!-- 派生说明：本节“原始数据只追加……修正另记一条”一条为派生，材料只有 AGENTS.md:57“原材料列举的特定功能不改原始字段”与 docs/dev/handbook/11-testing.md:147“数据集只读”，无“另记一条”原文；正文该条标“（可选）”，不把原材料的范围概括成通用硬规则。 -->
+## 3 凭据只登记位置
 
-可选节：与项目定位冲突时按项目取舍删除，删除时在本节留一行说明理由。
+凭据类配置一律不给默认值（`config.go:2336-2340` 注释明确「不 ship 固定默认，避免生产已知凭据」），只登记存放位置，不写值：
 
-- 可配置即配置：能配置的都做成配置项；每项登记（键名、默认值、范围、生效方式）并给出默认值与出处，确实没有默认值的列入白名单并写原因。
-- 多套做法做成可选：用枚举型配置项或开关表达，不写两套代码；项目明确“只要 N 种”的写成例外并记决定。
-- 确认弹窗白名单：默认不加确认弹窗和阻断，只对破坏性 / 不可逆操作保留一次“确定/取消”；每加一项记决定与日期，其余操作不弹确认。
-- 写操作记日志：记谁、何时、旧值与新值、结果；新增操作带日志用例。
-- 原始数据只追加（可选）：不就地改写原始记录，修正另记一条并保留旧值。<!-- 派生：本仓设计，无外部依据，可选，待项目确认 -->
-- 以最新修改为准：新决定覆盖旧决定时保留覆盖关系，不删历史。
+| 项 | 存放位置 |
+|---|---|
+| 数据库口令 | 环境变量 `DATABASE_*` 或配置文件 `database.password` |
+| Redis 口令 | 环境变量 `REDIS_*` 或配置文件 `redis.password` |
+| JWT 密钥 | 环境变量 `JWT_*` 或配置文件 `jwt.secret`（弱密钥会在校验时拒绝，`config.go:3813 isWeakJWTSecret`） |
+| TOTP 加密密钥 | 环境变量 `TOTP_*` 或配置文件 `totp.encryption_key` |
+| 管理员账号/密码 | 通过 setup 向导 / CLI / AUTO_SETUP 创建，不设固定默认（`config.go:2337-2340`） |
+| OAuth client_id/client_secret（各源） | 环境变量或配置文件对应 `*_connect.client_id` / `client_secret` |
+| 图片对象存储 access_key/secret | `image_storage.access_key_id` / `secret_access_key`（`config.go:2307-2308`） |
 
-## 凭据只登记位置
-
-<!-- 来源: 12factor III. Config（https://12factor.net/config）；本仓设计（凭据只登记位置，不写值）。 -->
-
-- 本文件只写“凭据类型的名字 + 存放位置”，不写值。
-- 仓库、日志、回执里都不出现口令与 Key。
+上游账号与代理的凭据存数据库（`account.credentials`、`proxy` 表），加密存储，见 [architecture.md](architecture.md) 与 `backend/internal/service/account_credentials_persistence.go`。

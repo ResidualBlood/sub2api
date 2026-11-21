@@ -1,96 +1,34 @@
-<!-- 出处: docs/PROJECT_INIT-templates-research.md §R-testdata；insta https://insta.rs/docs/quickstart/ （Snapshot Files / Redactions / Reviewing Snapshots）、VCR.py https://vcrpy.readthedocs.io/en/latest/usage.html （录一次回放多次） -->
-# 测试数据规范
+# 测试数据与执行纪律
 
-> 测试数据与代码同仓、可复现、可校验。先写死口径，再写数据；口径不清的数据宁可不用。
+> 事实来自后端测试分层（`backend/Makefile` 的 `test-unit`/`test-integration`/`test-e2e`）、前端 vitest、以及 `deploy/tests/` 下的 fixtures。
 
-## 分类与存放
+## 1 测试分层
 
-<!-- 来源: dev/testing.md §1 分层；VCR.py（录一次回放多次） -->
-
-| 类别 | 用途 | 存放位置 | 是否入库 |
+| 层 | 命令 | 出处 | 说明 |
 |---|---|---|---|
-| 模拟器 | 无真机时跑通流程 | `testdata/sim/` | 是（配置与脚本） |
-| 回放 | 用录到的输入重复跑 | `testdata/fixtures/` | 是（脱敏后） |
-| 黄金对照 | 与期望输出逐位 / 逐字段比对 | `testdata/snapshots/` | 是 |
-| 压力 | 长稳与并发 | `testdata/stress/` | 脚本入库，大文件不入库 |
+| 后端单测 | `go test -tags=unit ./...` | `backend/Makefile:17-18` | 无外部依赖 |
+| 后端集成测试 | `go test -tags=integration ./...` | `backend/Makefile:20-21` | 需本地 PG/Redis（见 DEV_GUIDE.md 环境配置） |
+| 后端 E2E | `./scripts/e2e-test.sh` 或 `go test -tags=e2e ./internal/integration/...` | `backend/Makefile:23-27` | 需本地服务器运行 |
+| 前端单测 | `pnpm --dir frontend exec vitest run` | 根 `Makefile:57-58` | 关键用例清单在 `FRONTEND_CRITICAL_VITEST` |
+| 前端 lint/类型 | `pnpm lint:check` + `pnpm typecheck` | 根 `Makefile:52-54` | `vue-tsc --noEmit` |
 
-## 目录命名
+## 2 fixtures 与测试数据
 
-<!-- 来源: insta（Snapshot Files：同仓独立目录）；VCR.py（`fixtures/*.yaml`） -->
+- `deploy/tests/fixtures/bin/{container,curl}`：部署脚本测试用的可执行替身（`deploy/tests/`），供 compose/安全/简单模式等脚本测试使用。
+- `deploy/tests/*.sh`：apple-container、docker-compose 环境、安全、运行时资源等部署级测试。
+- 后端集成测试的测试数据以代码内构造 + 测试库为主，未设独立 `testdata/` 目录（未核实有统一 fixtures 目录；如需新增大文件 fixtures，参照 `deploy/tests/fixtures/` 的做法）。
 
-- 目录固定：`testdata/`、`fixtures/`、`snapshots/`；不再新造同义目录。
-- 文件名 = `<场景>-<来源>-<版本或日期>`；同一场景不同版本并列，不覆盖。
+## 3 执行纪律
 
-## 录制
+- 日常只跑改动相关的定向测试，加契约 / 断链等快检；全量只在里程碑或明确要求时跑。
+- 前端关键用例（`FRONTEND_CRITICAL_VITEST`，根 `Makefile:3-33`）覆盖 i18n、API client、token 刷新、密钥批量编辑、渠道监控 V2 等高风险模块。
+- 时序敏感用例不加固定等待，用通道、条件轮询或假时钟；禁止靠拉长超时换绿。
+- 测试明确失败时不 push、不打 tag、不发布。
+- 后端接口改动的反向契约校验：断链检查 `python3 scripts/check_doc_links.py --root .`。
 
-<!-- 来源: VCR.py “record … to fixtures … will replay”；dev/replay.md（回放入口与来源） -->
+## 4 未覆盖清单
 
-| 数据 | 谁录 | 用什么录 | 版本 / 环境 | 录制日期 |
-|---|---|---|---|---|
-
-- 录制时记下来源（设备型号、软件版本、串口参数或接口地址）与压力条件。
-- 一份数据只对应一个来源；来源变了重新录，不在原文件上改。
-
-## 确定性
-
-<!-- 来源: VCR.py（回放换快、确定、离线）；dev/testing §2（硬性口径） -->
-
-- 回放不依赖网络与真机；离线可跑。
-- 时间、随机数、自增 ID、排序在回放中固定；不得依赖“当前时间”。
-- 浮点比较写明精度与取整方式；逐位比较用于二进制输出。
-
-## 逐位对拍
-
-<!-- 来源: insta（黄金文件改动需审阅接受）；dev/handbook/06 §6（逐位对拍） -->
-
-- 二进制输出（帧、文件、固件交互）按字节比对，差异给偏移与前后值。
-- 文本输出按行比对，先统一换行与尾随空白。
-- 对拍失败时输出“期望 vs 实际”的最小片段，不打印整包。
-
-## SHA256SUMS 与更新时机
-
-<!-- 来源: GNU coreutils sha2（`sha256sum -c` 作完整性闸门，清单入库） -->
-
-- 每个数据目录放 `SHA256SUMS`，清单与数据同一提交。
-- 校验命令：
-
-```bash
-sha256sum -c SHA256SUMS
-```
-
-- 更新时机：数据变更的同一提交内重算；只改测试代码不改数据时不重算。
-- 校验失败视为测试失败，不放行。
-
-## 脱敏与大文件
-
-<!-- 来源: insta Redactions（敏感字段替换）；“大文件不入库”为本仓设计，无外部依据。 -->
-
-- 录制后替换：凭据、口令、真实地址、个人信息；替换规则写在本文件。
-- 大文件（超过仓库限制的二进制、长时间日志）不入库；写生成脚本与校验和，按需再生成。
-
-## 更新审阅
-
-<!-- 来源: insta Reviewing Snapshots；dev/testing §4（提交要求） -->
-
-- 黄金文件变更必须在开发记录里写“为什么变”，并与被测代码同一提交。
-- 审阅时逐条确认差异是预期变化，不整体覆盖。
-
-## 测试执行纪律
-
-<!-- 出处: 本机参考项目 AGENTS.md:81-84（定向测试/全量时机/并行/子智能体 30 分钟）；docs/dev/handbook/11-testing.md:5-7,196-215（三条硬规则、分层时机、并行与本机限并发）；docs/dev/handbook/13-conventions.md:91-93（测试纪律：失败不 push、全量 race 与 E2E 不与前端构建同机同跑）；docs/dev/handbook/14-pitfalls.md:24-36,209-220（固定等待、超时换绿）；.opencode/local/MEMORY.md 规则节:12,16（全量只在本轮修完且设备更新后跑、只由指定会话跑）（通用化，见调研 §R-constraints） -->
-
-- 日常只跑改动相关的定向测试，加契约 / 注册表 / 断链等快检；全量只在里程碑或明确要求时跑。
-- 全量由**一个指定会话**统一跑，其他会话不另开全量；本轮问题全部修完、现场设备也更新完之后再跑。
-- 验收命令写成可并行的形式（后端、契约、前端单测、E2E 同时开），不逐项串行等待；但同一台机器上不把全量 race、E2E 与前端构建混跑（本机资源互斥）。
-- 本机资源有限时限并发：单测 worker 封顶，同一时刻只开一组 E2E；改公共页面会把大量相关用例牵出来，改为只跑目标文件。
-- 禁止靠拉长超时换绿；测试明确失败时不 push、不打 tag、不发布。
-- 时序敏感用例不加固定等待，用通道、条件轮询或假时钟替代。
-
-## 未覆盖清单
-
-<!-- 来源: KEP 模板 Test Plan（分层并声明“什么不算覆盖”） -->
-
-| 未覆盖项 | 原因 | 替代验证 | 何时补 |
-|---|---|---|---|
-
-- 明确写“什么不算覆盖”：例如只跑了模拟器、未上真机；只测了正常路径、未测断电。
+| 未覆盖项 | 原因 | 替代验证 |
+|---|---|---|
+| 真实上游供应商联调 | 需真实账号/额度 | 集成测试用 stub/录制的账号响应；上线前人工端到端验证（见 [decisions/](../decisions/INDEX.md) 跨渠道端到端决策） |
+| 真机前端渲染 | 无固定真机环境 | vitest 组件测试 + 构建产物人工抽查 |
