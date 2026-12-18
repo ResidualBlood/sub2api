@@ -26,9 +26,16 @@ import (
 )
 
 const (
-	featureKeyCodexVideoReadBridge    = "codex_video_read_bridge"
-	openAIVideoGroupOptInCacheTTL     = 5 * time.Second
-	openAIVideoGroupOptInCacheMaxSize = 1024
+	// CodexVideoReadBridgeExtraKey is the canonical account.extra key for
+	// per-account OpenAI server-side video_read bridge overrides (direct OAuth
+	// tri-state override and explicit opt-in for OAuth-backed API key relays).
+	CodexVideoReadBridgeExtraKey = "codex_video_read_bridge"
+	// CodexVideoReadBridgeLegacyExtraKey is the legacy alias for
+	// CodexVideoReadBridgeExtraKey.
+	CodexVideoReadBridgeLegacyExtraKey = "codex_video_read_bridge_enabled"
+	featureKeyCodexVideoReadBridge     = CodexVideoReadBridgeExtraKey
+	openAIVideoGroupOptInCacheTTL      = 5 * time.Second
+	openAIVideoGroupOptInCacheMaxSize  = 1024
 	// maxOpenAIVideoTurnResponseBytes bounds a single inference turn's buffered
 	// SSE/JSON response (text, reasoning, and video_read tool call) so one turn
 	// can never claim the general 128 MiB response ceiling.
@@ -199,11 +206,19 @@ func (a *Account) CodexVideoReadBridgeOverride() *bool {
 	if a == nil || a.Platform != PlatformOpenAI || a.Extra == nil {
 		return nil
 	}
-	if override := boolOverrideFromMap(a.Extra, featureKeyCodexVideoReadBridge, "codex_video_read_bridge_enabled"); override != nil {
+	if raw, exists := a.Extra[featureKeyCodexVideoReadBridge]; exists {
+		if v, ok := raw.(bool); ok {
+			return boolOverridePtr(v)
+		}
+		if raw == nil {
+			return nil
+		}
+	}
+	if override := boolOverrideFromMap(a.Extra, CodexVideoReadBridgeLegacyExtraKey); override != nil {
 		return override
 	}
 	openaiConfig, _ := a.Extra[PlatformOpenAI].(map[string]any)
-	return boolOverrideFromMap(openaiConfig, featureKeyCodexVideoReadBridge, "codex_video_read_bridge_enabled")
+	return boolOverrideFromMap(openaiConfig, featureKeyCodexVideoReadBridge, CodexVideoReadBridgeLegacyExtraKey)
 }
 
 // VideoStore returns the in-memory MP4 staging store for server-side video_read.
@@ -240,8 +255,11 @@ func (s *OpenAIGatewayService) isCodexVideoReadBridgeEnabledForGroupID(ctx conte
 }
 
 // IsCodexVideoReadBridgeEnabled evaluates account -> channel -> global precedence
-// for OpenAI OAuth server-side video_read bridging. When account is nil, only
-// channel and global settings are consulted.
+// for OpenAI server-side video_read bridging. Direct OAuth accounts inherit
+// channel/global policy when unset; API key accounts require an explicit
+// per-account opt-in (codex_video_read_bridge=true) and never inherit channel or
+// global enablement. When account is nil, only channel and global settings are
+// consulted.
 func (s *OpenAIGatewayService) IsCodexVideoReadBridgeEnabled(ctx context.Context, account *Account, apiKey *APIKey) bool {
 	if account != nil {
 		if account.Platform != PlatformOpenAI {
@@ -249,6 +267,9 @@ func (s *OpenAIGatewayService) IsCodexVideoReadBridgeEnabled(ctx context.Context
 		}
 		if override := account.CodexVideoReadBridgeOverride(); override != nil {
 			return *override
+		}
+		if account.Type == AccountTypeAPIKey {
+			return false
 		}
 	}
 	var groupID *int64
@@ -382,6 +403,9 @@ func openAIVideoReadAccountBridgeVetoReason(
 		}
 		return ""
 	}
+	if account.Type == AccountTypeAPIKey {
+		return "video_read_bridge_disabled"
+	}
 	if svc == nil {
 		return ""
 	}
@@ -417,7 +441,8 @@ func isOpenAIVideoReadModelUnsupportedForAccount(
 
 // OpenAIVideoReadLacksCompatibleCredential reports whether the caller's group
 // has persistently configured OpenAI accounts, none of which is an enabled
-// direct (non-plugin) OAuth credential capable of executing video_read.
+// direct (non-plugin) OAuth or opted-in API key credential capable of executing
+// video_read.
 func (s *OpenAIGatewayService) OpenAIVideoReadLacksCompatibleCredential(ctx context.Context, apiKey *APIKey) bool {
 	if s == nil || apiKey == nil {
 		return false
@@ -522,6 +547,9 @@ func (s *OpenAIGatewayService) forwardOpenAICodexVideoRead(
 	}
 	if s.httpUpstream == nil {
 		return nil, s.writeOpenAIVideoLocalError(c, http.StatusBadGateway, "upstream_error", "Video upstream client is not configured", errors.New("httpUpstream is nil"))
+	}
+	if account.Type == AccountTypeAPIKey {
+		return s.forwardOpenAIAPIKeyVideoRead(ctx, c, account, body, startTime)
 	}
 
 	if _, err := s.prepareCodexAccountIdentitySource(ctx, c, account); err != nil {
